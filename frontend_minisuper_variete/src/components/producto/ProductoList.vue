@@ -2,7 +2,7 @@
 import type { Producto } from '@/models/producto'
 import { computed, onMounted, ref } from 'vue'
 import http from '@/plugins/axios'
-import { Button, Dialog, InputGroup, InputGroupAddon, InputText, Tag } from 'primevue'
+import { Button, Dialog, InputGroup, InputGroupAddon, InputText } from 'primevue'
 
 const ENDPOINT = 'productos'
 const productos = ref<Producto[]>([])
@@ -62,16 +62,6 @@ async function eliminar() {
   mostrarConfirmDialog.value = false
 }
 
-function formatearPrecio(precio: number | string): string {
-  const precioNum = typeof precio === 'string' ? parseFloat(precio) : precio
-  return precioNum?.toFixed(2) ?? '0.00'
-}
-
-function nombreProveedor(proveedor: any): string {
-  if (!proveedor) return 'N/A'
-  return `${proveedor.nombres} ${proveedor.apellidos}`.trim()
-}
-
 function obtenerImagen(producto: Producto): string {
   return producto.imagen || 'https://via.placeholder.com/60x60?text=Sin+Imagen'
 }
@@ -104,11 +94,7 @@ defineExpose({ obtenerLista })
           <th>Proveedor</th>
           <th>Unidad de Medida</th>
           <th>Stock</th>
-          <th>Descuento(%)</th>
           <th>Precio</th>
-          <th>Precio con descuento</th>
-          <th>Descuento Inicio</th>
-          <th>Descuento Fin</th>
           <th>Acciones</th>
         </tr>
       </thead>
@@ -128,11 +114,7 @@ defineExpose({ obtenerLista })
           <td>{{ producto.proveedor?.nombres }}</td>
           <td>{{ producto.unidadMedida }}</td>
           <td>{{ producto.stock }}</td>
-          <td>{{ producto.stockMinimo }}</td>
           <td>{{ producto.precio }}</td>
-          <td>{{ producto.precioDescuento }}</td>
-          <td>{{ producto.descuentoInicio }}</td>
-          <td>{{ producto.descuentoFin }}</td>
           <td>
             <Button icon="pi pi-pencil" aria-label="Editar" text @click="emitirEdicion(producto)" />
             <Button
@@ -145,7 +127,7 @@ defineExpose({ obtenerLista })
           </td>
         </tr>
         <tr v-if="productosPaginados.length === 0">
-          <td colspan="14" class="text-center">No se encontraron resultados</td>
+          <td colspan="10" class="text-center">No se encontraron resultados</td>
         </tr>
       </tbody>
     </table>

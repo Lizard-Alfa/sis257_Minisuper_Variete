@@ -7,7 +7,7 @@ import type { Producto } from '@/models/producto'
 
 const mostrarDialog = ref<boolean>(false)
 const productoListRef = ref<typeof ProductoList | null>(null)
-const productoEdit = ref<any>(null)
+const productoEdit = ref<Producto | null>(null)
 
 function handleCreate() {
   productoEdit.value = null

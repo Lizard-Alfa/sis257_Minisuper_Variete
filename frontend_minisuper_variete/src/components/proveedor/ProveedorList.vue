@@ -75,11 +75,7 @@ defineExpose({ obtenerLista })
   <div>
     <InputGroup class="mb-3">
       <InputGroupAddon><i class="pi pi-search"></i></InputGroupAddon>
-      <InputText
-        v-model="busqueda"
-        type="text"
-        placeholder="Buscar por nombre, NIT/CI, email o teléfono"
-      />
+      <InputText v-model="busqueda" type="text" placeholder="Buscar por nombre, NIT/CI, email o teléfono" />
     </InputGroup>
 
     <table class="table table-striped table-hover">
@@ -98,31 +94,25 @@ defineExpose({ obtenerLista })
       <tbody>
         <tr v-for="(proveedor, index) in proveedoresPaginados" :key="proveedor.id">
           <td>{{ (paginaActual - 1) * filasPorPagina + index + 1 }}</td>
-          <td><Tag :value="proveedor.nitCi" severity="info" /></td>
+          <td>
+            <Tag :value="proveedor.nitCi" severity="info" />
+          </td>
           <td>{{ proveedor.nombres }}</td>
           <td>{{ proveedor.razonSocial }}</td>
           <td>{{ proveedor.telefono }}</td>
           <td>{{ proveedor.direccion }}</td>
           <td>{{ proveedor.email }}</td>
           <td>
-            <Button
-              icon="pi pi-pencil"
-              aria-label="Editar"
-              text
-              @click="emitirEdicion(proveedor)"
-            />
-            <Button
-              icon="pi pi-trash"
-              aria-label="Eliminar"
-              text
-              severity="danger"
-              @click="mostrarEliminarConfirm(proveedor)"
-            />
+            <Button icon="pi pi-pencil" aria-label="Editar" text @click="emitirEdicion(proveedor)" />
+            <Button icon="pi pi-trash" aria-label="Eliminar" text severity="danger"
+              @click="mostrarEliminarConfirm(proveedor)" />
           </td>
         </tr>
+
         <tr v-if="proveedoresPaginados.length === 0">
-          <td colspan="7" class="text-center">No se encontraron resultados</td>
+          <td colspan="8" class="text-center">No se encontraron resultados</td>
         </tr>
+
       </tbody>
     </table>
 
@@ -130,11 +120,8 @@ defineExpose({ obtenerLista })
     <div class="d-flex justify-content-between align-items-center mt-3">
       <div>
         <label class="me-2">Filas por página:</label>
-        <select
-          v-model.number="filasPorPagina"
-          @change="cambiarFilasPorPagina"
-          class="form-select form-select-sm d-inline-block w-auto"
-        >
+        <select v-model.number="filasPorPagina" @change="cambiarFilasPorPagina"
+          class="form-select form-select-sm d-inline-block w-auto">
           <option :value="5">5</option>
           <option :value="10">10</option>
           <option :value="20">20</option>
@@ -145,12 +132,8 @@ defineExpose({ obtenerLista })
           <li class="page-item" :class="{ disabled: paginaActual === 1 }">
             <button class="page-link" @click="cambiarPagina(paginaActual - 1)">Anterior</button>
           </li>
-          <li
-            v-for="pagina in totalPaginas"
-            :key="pagina"
-            class="page-item"
-            :class="{ active: paginaActual === pagina }"
-          >
+          <li v-for="pagina in totalPaginas" :key="pagina" class="page-item"
+            :class="{ active: paginaActual === pagina }">
             <button class="page-link" @click="cambiarPagina(pagina)">{{ pagina }}</button>
           </li>
           <li class="page-item" :class="{ disabled: paginaActual === totalPaginas }">
@@ -160,23 +143,14 @@ defineExpose({ obtenerLista })
       </nav>
     </div>
 
-    <Dialog
-      v-model:visible="mostrarConfirmDialog"
-      header="Confirmar Eliminación"
-      :style="{ width: '25rem' }"
-    >
+    <Dialog v-model:visible="mostrarConfirmDialog" header="Confirmar Eliminación" :style="{ width: '25rem' }" modal>
+
       <p>
         ¿Estás seguro de que deseas eliminar al proveedor
-        <strong>{{ proveedorDelete?.nombres }}</strong
-        >?
+        <strong>{{ proveedorDelete?.nombres }}</strong>?
       </p>
       <div class="flex justify-end gap-2">
-        <Button
-          type="button"
-          label="Cancelar"
-          severity="secondary"
-          @click="mostrarConfirmDialog = false"
-        />
+        <Button type="button" label="Cancelar" severity="secondary" @click="mostrarConfirmDialog = false" />
         <Button type="button" label="Eliminar" severity="danger" @click="eliminar" />
       </div>
     </Dialog>

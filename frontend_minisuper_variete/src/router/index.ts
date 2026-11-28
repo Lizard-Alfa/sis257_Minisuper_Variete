@@ -59,7 +59,7 @@ const router = createRouter({
     {
       path: '/promociones',
       name: 'promociones',
-      component: () => import('@/views/PromocionView.vue'),
+      component: () => import('@/views/PromocionesView.vue'),
     },
   ],
 })

@@ -1,12 +1,10 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import {
-  IsDateString,
   IsDefined,
   IsInt,
   IsNotEmpty,
   IsNumber,
-  IsOptional,
   IsString,
   MaxLength,
   Min,
@@ -65,18 +63,4 @@ export class CreateProductoDto {
   @Min(0, { message: 'El precio no puede ser negativo' })
   readonly precio: number;
 
-  @ApiProperty()
-  @IsNumber({}, { message: 'El campo precio descuento debe ser de tipo número' })
-  @Min(0, { message: 'El precio no puede ser negativo' })
-  precioDescuento: number;
-
-  @ApiProperty({ required: false })
-  @IsOptional()
-  @IsDateString({}, { message: 'La fecha de descuento inicio debe ser de tipo fecha' })
-  descuentoInicio: Date | null;
-
-  @ApiProperty({ required: false })
-  @IsOptional()
-  @IsDateString({}, { message: 'La fecha de descuento final debe ser de tipo fecha' })
-  descuentoFin: Date | null;
 }

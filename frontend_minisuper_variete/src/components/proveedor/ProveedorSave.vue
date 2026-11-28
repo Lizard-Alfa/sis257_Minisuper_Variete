@@ -1,21 +1,21 @@
 <script setup lang="ts">
-import type { Proveedor } from '@/models/proveedor'
-import { computed, ref, watch } from 'vue'
-import http from '@/plugins/axios'
+import { ref, watch } from 'vue'
 import { Button, Dialog, InputText } from 'primevue'
+import http from '@/plugins/axios'
+import type { Proveedor } from '@/models/proveedor'
 
 const ENDPOINT = 'proveedores'
 
-const props = defineProps({
-  mostrar: Boolean,
-  proveedor: {
-    type: Object as () => Proveedor | null,
-    default: () => null,
-  },
-  modoEdicion: Boolean,
-})
+const props = defineProps<{
+  mostrar: boolean
+  proveedor: Proveedor | null
+  modoEdicion: boolean
+}>()
 
-const emit = defineEmits(['guardar', 'close'])
+const emit = defineEmits<{
+  (e: 'guardar'): void
+  (e: 'close'): void
+}>()
 
 const form = ref({
   nitCi: '',
@@ -56,13 +56,6 @@ function resetForm() {
     email: '',
   }
 }
-
-const dialogVisible = computed({
-  get: () => props.mostrar,
-  set: (value) => {
-    if (!value) emit('close')
-  },
-})
 
 async function handleSave() {
   try {
@@ -113,38 +106,27 @@ async function handleSave() {
     }
 
     emit('guardar')
+    emit('close')
     resetForm()
-    dialogVisible.value = false
-  } catch (error: any) {
-    const mensaje =
-      error?.response?.data?.message ||
-      (Array.isArray(error?.response?.data?.message)
-        ? error.response.data.message.join(', ')
-        : 'Error al guardar el proveedor')
-    alert(mensaje)
   }
+  catch (error: unknown) {
+  const data = (error as { response?: { data?: { message?: string | string[] } } })?.response?.data
+  const mensaje =
+    (Array.isArray(data?.message) ? data.message.join(', ') : data?.message) ||
+    'Error al guardar el proveedor'
+  alert(mensaje)
+}
 }
 </script>
 
 <template>
-  <div class="card flex justify-center">
-    <Dialog
-      v-model:visible="dialogVisible"
-      :header="props.modoEdicion ? 'Editar Proveedor' : 'Nuevo Proveedor'"
-      :style="{ width: '35rem' }"
-      modal
-    >
+    <Dialog :visible="props.mostrar" :header="props.modoEdicion ? 'Editar Proveedor' : 'Nuevo Proveedor'"
+      :style="{ width: '40rem' }" modal :closable="true" @hide="emit('close')">
+
       <div class="flex flex-column gap-3">
         <div class="flex flex-column gap-2">
           <label for="nitCi" class="font-semibold">NIT / CI *</label>
-          <InputText
-            id="nitCi"
-            v-model="form.nitCi"
-            maxlength="20"
-            autocomplete="off"
-            type="number"
-            autofocus
-          />
+          <InputText id="nitCi" v-model="form.nitCi" maxlength="20" autocomplete="off" type="number" />
         </div>
 
         <div class="flex gap-3">
@@ -154,12 +136,7 @@ async function handleSave() {
           </div>
           <div class="flex flex-column gap-2 flex-1">
             <label for="razonSocial" class="font-semibold">Razon solial </label>
-            <InputText
-              id="razonSocial"
-              v-model="form.razonSocial"
-              maxlength="50"
-              autocomplete="off"
-            />
+            <InputText id="razonSocial" v-model="form.razonSocial" maxlength="50" autocomplete="off" />
           </div>
         </div>
 
@@ -170,13 +147,7 @@ async function handleSave() {
           </div>
           <div class="flex flex-column gap-2 flex-1">
             <label for="email" class="font-semibold">Email </label>
-            <InputText
-              id="email"
-              v-model="form.email"
-              type="email"
-              maxlength="30"
-              autocomplete="off"
-            />
+            <InputText id="email" v-model="form.email" type="email" maxlength="30" autocomplete="off" />
           </div>
         </div>
 
@@ -187,17 +158,10 @@ async function handleSave() {
       </div>
 
       <div class="flex justify-end gap-2 mt-4">
-        <Button
-          type="button"
-          label="Cancelar"
-          icon="pi pi-times"
-          severity="secondary"
-          @click="dialogVisible = false"
-        />
+        <Button type="button" label="Cancelar" icon="pi pi-times" severity="secondary" @click="emit('close')" />
         <Button type="button" label="Guardar" icon="pi pi-save" @click="handleSave" />
       </div>
     </Dialog>
-  </div>
 </template>
 
 <style scoped></style>

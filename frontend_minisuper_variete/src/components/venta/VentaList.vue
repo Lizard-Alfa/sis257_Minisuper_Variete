@@ -104,10 +104,6 @@ defineExpose({ obtenerLista })
       </div>
       <div class="flex flex-column">
         <label class="text-sm">Estado</label>
-<<<<<<< HEAD
-        <Select v-model="estado" :options="estados" optionLabel="label" appendTo="self" optionValue="value"
-          @change="obtenerLista" />
-=======
         <Select
           v-model="estado"
           :options="estados"
@@ -116,7 +112,6 @@ defineExpose({ obtenerLista })
           optionValue="value"
           @change="obtenerLista"
         />
->>>>>>> 8338dc273ccebca4225b019dfcc2c6c767f7571d
       </div>
       <InputText v-model="busqueda" placeholder="Buscar transacción o cliente" class="flex-auto" />
     </div>

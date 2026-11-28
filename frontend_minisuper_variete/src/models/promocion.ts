@@ -10,4 +10,10 @@ export interface Promocion {
   fechaFin: string
   estado: 'activo' | 'concluido' | 'cancelado'
   usuario: Usuario
+  detalles?: {
+    id: number
+    producto?: { codigo: string; nombre: string }
+    precioOriginal: number | string
+    precioDescuento: number | string
+  }[]
 }
