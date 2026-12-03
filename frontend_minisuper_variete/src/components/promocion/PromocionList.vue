@@ -44,10 +44,6 @@ function cambiarPagina(pagina: number) {
   if (pagina >= 1 && pagina <= totalPaginas.value) paginaActual.value = pagina
 }
 
-function cambiarFilasPorPagina() {
-  paginaActual.value = 1
-}
-
 function severidad(estado: string) {
   if (estado === 'activo') return 'success'
   if (estado === 'cancelado') return 'danger'
@@ -74,9 +70,9 @@ async function cancelar() {
     await obtenerLista()
     mostrarConfirmDialog.value = false
   } catch (error: unknown) {
-  const data = (error as { response?: { data?: { message?: string } } })?.response?.data
-  alert(data?.message || 'Error al cancelar la promoción')
-}
+    const data = (error as { response?: { data?: { message?: string } } })?.response?.data
+    alert(data?.message || 'Error al cancelar la promoción')
+  }
 }
 
 function formatearFecha(fecha: string): string {
@@ -94,6 +90,11 @@ defineExpose({ obtenerLista })
 
 <template>
   <div>
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <div>
+        <h4 class="mb-1">Gestión de Promociones</h4>
+      </div>
+    </div>
     <InputGroup class="mb-3">
       <InputGroupAddon><i class="pi pi-search"></i></InputGroupAddon>
       <InputText v-model="busqueda" type="text" placeholder="Buscar por nombre, estado o usuario" />
@@ -139,15 +140,11 @@ defineExpose({ obtenerLista })
 
     <!-- Paginar -->
     <div class="d-flex justify-content-between align-items-center mt-3">
-      <div>
-        <label class="me-2">Filas por página:</label>
-        <select v-model.number="filasPorPagina" @change="cambiarFilasPorPagina"
-          class="form-select form-select-sm d-inline-block w-auto">
-          <option :value="5">5</option>
-          <option :value="10">10</option>
-          <option :value="20">20</option>
-        </select>
-      </div>
+      <small class="text-muted">
+        Mostrando {{ (paginaActual - 1) * filasPorPagina + 1 }} a
+        {{ Math.min(paginaActual * filasPorPagina, promocionesFiltradas.length) }}
+        de {{ promocionesFiltradas.length }} registros
+      </small>
       <nav>
         <ul class="pagination pagination-sm mb-0">
           <li class="page-item" :class="{ disabled: paginaActual === 1 }">
@@ -163,47 +160,47 @@ defineExpose({ obtenerLista })
         </ul>
       </nav>
     </div>
-
-    <!-- Detalle: productos de la promoción -->
-    <Dialog v-model:visible="mostrarDetalle" :header="`Promoción: ${promoDetalle?.nombre ?? ''}`"
-      :style="{ width: '50rem' }" modal>
-      <p class="mb-2">
-        <strong>{{ Number(promoDetalle?.descuento) }}%</strong> del
-        {{ promoDetalle?.fechaInicio }} al {{ promoDetalle?.fechaFin }}
-        <Tag class="ms-2" :value="promoDetalle?.estado" :severity="severidad(promoDetalle?.estado ?? '')" />
-      </p>
-      <table class="table table-sm table-striped align-middle">
-        <thead>
-          <tr>
-            <th>Código</th>
-            <th>Producto</th>
-            <th>Precio original</th>
-            <th>Precio con descuento</th>
-            <th>Ahorro</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="d in promoDetalle?.detalles" :key="d.id">
-            <td>{{ d.producto?.codigo }}</td>
-            <td>{{ d.producto?.nombre }}</td>
-            <td>{{ formatearPrecio(d.precioOriginal) }}</td>
-            <td>{{ formatearPrecio(d.precioDescuento) }}</td>
-            <td>{{ formatearPrecio(Number(d.precioOriginal) - Number(d.precioDescuento)) }}</td>
-          </tr>
-        </tbody>
-      </table>
-    </Dialog>
-
-    <!-- Confirmar cancelación -->
-    <Dialog v-model:visible="mostrarConfirmDialog" header="Confirmar Cancelación" :style="{ width: '25rem' }" modal>
-      <p>
-        ¿Cancelar la promoción <strong>{{ promoCancelar?.nombre }}</strong>? Dejará de aplicarse en las ventas, pero se
-        conserva en el historial.
-      </p>
-      <div class="flex justify-end gap-2 mt-4">
-        <Button type="button" label="Volver" severity="secondary" @click="mostrarConfirmDialog = false" />
-        <Button type="button" label="Cancelar promoción" severity="danger" @click="cancelar" />
-      </div>
-    </Dialog>
   </div>
+
+  <!-- Detalle: productos de la promoción -->
+  <Dialog v-model:visible="mostrarDetalle" :header="`Promoción: ${promoDetalle?.nombre ?? ''}`"
+    :style="{ width: '50rem' }" modal>
+    <p class="mb-2">
+      <strong>{{ Number(promoDetalle?.descuento) }}%</strong> del
+      {{ formatearFecha(promoDetalle?.fechaInicio ?? '') }} al {{ formatearFecha(promoDetalle?.fechaFin ?? '') }}
+      <Tag class="ms-2" :value="promoDetalle?.estado" :severity="severidad(promoDetalle?.estado ?? '')" />
+    </p>
+    <table class="table table-sm table-striped align-middle">
+      <thead>
+        <tr>
+          <th>Código</th>
+          <th>Producto</th>
+          <th>Precio original</th>
+          <th>Precio con descuento</th>
+          <th>Ahorro</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr v-for="d in promoDetalle?.detalles" :key="d.id">
+          <td>{{ d.producto?.codigo }}</td>
+          <td>{{ d.producto?.nombre }}</td>
+          <td>{{ formatearPrecio(d.precioOriginal) }}</td>
+          <td>{{ formatearPrecio(d.precioDescuento) }}</td>
+          <td>{{ formatearPrecio(Number(d.precioOriginal) - Number(d.precioDescuento)) }}</td>
+        </tr>
+      </tbody>
+    </table>
+  </Dialog>
+
+  <!-- Confirmar cancelación -->
+  <Dialog v-model:visible="mostrarConfirmDialog" header="Confirmar Cancelación" :style="{ width: '25rem' }" modal>
+    <p>
+      ¿Cancelar la promoción <strong>{{ promoCancelar?.nombre }}</strong>? Dejará de aplicarse en las ventas, pero se
+      conserva en el historial.
+    </p>
+    <div class="flex justify-end gap-2 mt-4">
+      <Button type="button" label="Volver" severity="secondary" @click="mostrarConfirmDialog = false" />
+      <Button type="button" label="Cancelar promoción" severity="danger" @click="cancelar" />
+    </div>
+  </Dialog>
 </template>

@@ -11,6 +11,8 @@ import { CreatePromocionDto } from './dto/create-promocion.dto';
 import { DetallePromo } from './entities/detalle-promo.entity';
 import { Promocion } from './entities/promocion.entity';
 import { Cron } from '@nestjs/schedule';
+import { Venta } from '../ventas/entities/venta.entity';
+import { VentaDetalle } from '../ventas/entities/venta-detalle.entity';
 
 const hoy = (): string => new Date().toLocaleDateString('en-CA', { timeZone: 'America/La_Paz' }); // YYYY-MM-DD
 
@@ -106,13 +108,35 @@ export class PromocionesService {
   }
 
   async cancelar(id: number): Promise<Promocion> {
-    const promo = await this.findOne(id);
-    if (promo.estado !== 'activo') {
-      throw new BadRequestException('Solo se puede cancelar una promoción activa');
-    }
-    promo.estado = 'cancelado';
-    return this.promocionesRepository.save(promo);
+  const promo = await this.findOne(id);
+  if (promo.estado !== 'activo') {
+    throw new BadRequestException('Solo se puede cancelar una promoción activa');
   }
+  
+  // Validar si hubo ventas con esta promoción
+  const idsProductos = promo.detalles?.map(d => d.idProducto) ?? [];
+  if (idsProductos.length > 0) {
+    const ventasConDescuento = await this.dataSource
+      .createQueryBuilder(Venta, 'v')
+      .innerJoin(VentaDetalle, 'vd', 'vd.idVenta = v.id')
+      .where('vd.idProducto IN (:...ids)', { ids: idsProductos })
+      .andWhere('v.fechaCreacion BETWEEN :inicio AND :fin', {
+        inicio: promo.fechaInicio,
+        fin: promo.fechaFin,
+      })
+      .andWhere('v.estado = :estado', { estado: 'activa' })
+      .getCount();
+    
+    if (ventasConDescuento > 0) {
+      throw new BadRequestException(
+        `No se puede cancelar: ya se aplicó el descuento en ${ventasConDescuento} venta(s) activa(s)`
+      );
+    }
+  }
+  
+  promo.estado = 'cancelado';
+  return this.promocionesRepository.save(promo);
+}
 
   // Marca como concluidas las vencidas, todos los días a las 00:00'
   // LessThan, LessThanOrEqual

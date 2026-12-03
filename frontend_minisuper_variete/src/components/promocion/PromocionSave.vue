@@ -1,18 +1,13 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { ref } from 'vue'
 import http from '@/plugins/axios'
 import {
   Button,
-  Checkbox,
   DatePicker,
   Dialog,
-  InputGroup,
-  InputGroupAddon,
   InputNumber,
   InputText,
-  ToggleSwitch,
 } from 'primevue'
-import type { Producto } from '@/models/producto'
 
 const ENDPOINT = 'promociones'
 const props = defineProps<{ mostrar: boolean }>()
@@ -26,54 +21,12 @@ const nombre = ref<string>('')
 const descuento = ref<number | null>(10)
 const fechaInicio = ref<Date | null>(null)
 const fechaFin = ref<Date | null>(null)
-const aplicarATodos = ref<boolean>(false)
-
-const productos = ref<Producto[]>([])
-const seleccionados = ref<number[]>([])
-const busqueda = ref<string>('')
 
 const mostrarResultado = ref<boolean>(false)
 const resultado = ref<{
   aplicados: number
   omitidos: { id: number; codigo: string; nombre: string }[]
 } | null>(null)
-
-const productosFiltrados = computed(() => {
-  const texto = busqueda.value.toLowerCase()
-  return productos.value.filter(
-    (p) => p.nombre.toLowerCase().includes(texto) || p.codigo.toLowerCase().includes(texto),
-  )
-})
-
-// Casilla "seleccionar todos" (solo los que se ven según el buscador)
-const todosMarcados = computed({
-  get: () =>
-    productosFiltrados.value.length > 0 &&
-    productosFiltrados.value.every((p) => seleccionados.value.includes(p.id)),
-  set: (marcar: boolean) => {
-    const idsFiltrados = productosFiltrados.value.map((p) => p.id)
-    if (marcar) {
-      seleccionados.value = [...new Set([...seleccionados.value, ...idsFiltrados])]
-    } else {
-      seleccionados.value = seleccionados.value.filter((id) => !idsFiltrados.includes(id))
-    }
-  },
-})
-
-watch(
-  () => props.mostrar,
-  async (nuevoValor) => {
-    if (!nuevoValor) return
-    nombre.value = ''
-    descuento.value = 10
-    fechaInicio.value = null
-    fechaFin.value = null
-    aplicarATodos.value = false
-    seleccionados.value = []
-    busqueda.value = ''
-    productos.value = await http.get('productos').then((res) => res.data)
-  },
-)
 
 // YYYY-MM-DD con la fecha local (evita el corrimiento de día de toISOString)
 function formatearFecha(f: Date): string {
@@ -90,8 +43,6 @@ async function handleSave() {
   if (!fechaInicio.value || !fechaFin.value) return alert('Selecciona fecha de inicio y fin')
   if (fechaFin.value < fechaInicio.value)
     return alert('La fecha fin no puede ser menor que la fecha inicio')
-  if (!aplicarATodos.value && seleccionados.value.length === 0)
-    return alert('Selecciona al menos un producto o aplica a todos')
 
   try {
     const body: {
@@ -106,9 +57,8 @@ async function handleSave() {
       descuento: descuento.value!,
       fechaInicio: formatearFecha(fechaInicio.value!),
       fechaFin: formatearFecha(fechaFin.value!),
-      aplicarATodos: aplicarATodos.value,
+      aplicarATodos: true,
     }
-    if (!aplicarATodos.value) body.idProductos = seleccionados.value
     await http.post(ENDPOINT, body).then((res) => res.data)
     emit('guardar')
     emit('close')
@@ -137,12 +87,12 @@ async function handleSave() {
         </div>
       </div>
 
-      <!-- se cambio self por body -->
+      <!-- se valido limite d fechas -->
       <div class="flex gap-3">
         <div class="flex flex-column gap-2 flex-1">
           <label for="fechaInicio" class="font-semibold">Fecha inicio *</label>
           <DatePicker inputId="fechaInicio" v-model="fechaInicio" dateFormat="dd/mm/yy" showIcon class="w-full"
-            appendTo="body" />
+            appendTo="body" :minDate="new Date()" />
         </div>
         <div class="flex flex-column gap-2 flex-1">
           <label for="fechaFin" class="font-semibold">Fecha fin *</label>
@@ -150,47 +100,6 @@ async function handleSave() {
             showIcon class="w-full" appendTo="body" />
         </div>
       </div>
-
-      <div class="flex align-items-center gap-2">
-        <ToggleSwitch v-model="aplicarATodos" inputId="aplicarATodos" />
-        <label for="aplicarATodos" class="font-semibold">Aplicar a todos los productos</label>
-      </div>
-
-      <!-- Selección de productos -->
-      <div v-if="!aplicarATodos">
-        <InputGroup class="mb-2">
-          <InputGroupAddon><i class="pi pi-search"></i></InputGroupAddon>
-          <InputText v-model="busqueda" placeholder="Buscar producto por nombre o código" />
-        </InputGroup>
-
-        <!-- Se cambio por los errores -->
-        <table class="table table-sm table-hover align-middle mb-0">
-          <thead class="table-dark">
-            <tr>
-              <th style="width: 3rem">
-                <Checkbox v-model="todosMarcados" binary />
-              </th>
-              <th>Código</th>
-              <th>Nombre</th>
-              <th>Precio</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="p in productosFiltrados" :key="p.id">
-              <td>
-                <Checkbox v-model="seleccionados" :value="p.id" />
-              </td>
-              <td>{{ p.codigo }}</td>
-              <td>{{ p.nombre }}</td>
-              <td>{{ Number(p.precio).toFixed(2) }}</td>
-            </tr>
-            <tr v-if="productosFiltrados.length === 0">
-              <td colspan="4" class="text-center">No se encontraron productos</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-      <small>{{ seleccionados.length }} producto(s) seleccionado(s)</small>
     </div>
 
     <!-- cambio por errores primve vue uso de div y botones-->
