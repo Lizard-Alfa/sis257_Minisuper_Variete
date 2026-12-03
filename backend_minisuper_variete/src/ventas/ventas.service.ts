@@ -8,6 +8,7 @@ import { VentaDetalle } from './entities/venta-detalle.entity';
 import { Producto } from '../productos/entities/producto.entity';
 import { Cliente } from '../clientes/entities/cliente.entity';
 import { Usuario } from '../usuarios/entities/usuario.entity';
+import { DetallePromo } from '../promociones/entities/detalle-promo.entity';
 
 const CLIENTE_GENERICO_ID = 2;
 
@@ -63,26 +64,20 @@ export class VentasService {
             `Stock insuficiente para ${producto.nombre}: disponible ${producto.stock}`,
           );
         }
-
+        // Validando los descuentos
         const precioNormal = Number(producto.precio);
-        const precioDesc = Number(producto.precioDescuento);
-        const inicio = producto.descuentoInicio
-          ? String(producto.descuentoInicio).slice(0, 10)
-          : null;
-        const fin = producto.descuentoFin ? String(producto.descuentoFin).slice(0, 10) : null;
-
-        const descuentoVigente =
-          precioDesc > 0 &&
-          precioDesc < precioNormal &&
-          inicio !== null &&
-          fin !== null &&
-          inicio <= hoy &&
-          hoy <= fin;
-
-        const precioUnitario = descuentoVigente ? precioDesc : precioNormal;
-        const descuentoMonto = descuentoVigente
-          ? redondear((precioNormal - precioDesc) * cantidad)
+        const promo = await manager
+          .createQueryBuilder(DetallePromo, 'd')
+          .innerJoinAndSelect('d.promocion', 'p')
+          .where('d.idProducto = :idProducto', { idProducto: producto.id })
+          .andWhere('p.estado = :estado', { estado: 'activo' })
+          .andWhere(':hoy BETWEEN p.fechaInicio AND p.fechaFin', { hoy })
+          .getOne();
+        const precioUnitario = promo ? Number(promo.precioDescuento) : precioNormal;
+        const descuentoMonto = promo
+          ? redondear((precioNormal - Number(promo.precioDescuento)) * cantidad)
           : 0;
+
         const subtotal = redondear(precioUnitario * cantidad);
 
         total += subtotal;
@@ -135,31 +130,31 @@ export class VentasService {
   }
 
   async findAll(desde?: string, hasta?: string, estado?: string): Promise<Venta[]> {
-  const where: any = {};
+    const where: Record<string, unknown> = {};
 
-  // Filtro de fechas (ajustado para incluir todo el día "hasta")
-  if (desde && hasta) {
-    const fechaInicio = new Date(`${desde}T00:00:00`);
-    const fechaFin = new Date(`${hasta}T23:59:59`);
-    where.fechaCreacion = Between(fechaInicio, fechaFin);
-  } else if (desde) {
-    where.fechaCreacion = new Date(`${desde}T00:00:00`);
-  } else if (hasta) {
-    where.fechaCreacion = new Date(`${hasta}T23:59:59`);
+    // Filtro de fechas (ajustado para incluir todo el día "hasta")
+    if (desde && hasta) {
+      const fechaInicio = new Date(`${desde}T00:00:00`);
+      const fechaFin = new Date(`${hasta}T23:59:59`);
+      where.fechaCreacion = Between(fechaInicio, fechaFin);
+    } else if (desde) {
+      where.fechaCreacion = new Date(`${desde}T00:00:00`);
+    } else if (hasta) {
+      where.fechaCreacion = new Date(`${hasta}T23:59:59`);
+    }
+
+    // Filtro de estado
+    if (estado) {
+      where.estado = estado;
+    }
+
+    return this.ventasRepository.find({
+      where,
+      relations: { cliente: true, usuario: true, detalles: { producto: true } },
+      withDeleted: true,
+      order: { id: 'DESC' },
+    });
   }
-
-  // Filtro de estado
-  if (estado) {
-    where.estado = estado;
-  }
-
-  return this.ventasRepository.find({
-    where,
-    relations: { cliente: true, usuario: true, detalles: { producto: true } },
-    withDeleted: true,
-    order: { id: 'DESC' },
-  });
-}
 
   async findOne(id: number): Promise<Venta> {
     const venta = await this.ventasRepository.findOne({
