@@ -93,7 +93,7 @@ export class PromocionesService {
 
   async findAll(): Promise<Promocion[]> {
     return this.promocionesRepository.find({
-      relations: { usuario: true },
+      relations: { usuario: true, detalles: true },
       order: { id: 'DESC' },
     });
   }

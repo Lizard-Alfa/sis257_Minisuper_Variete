@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { Button, Dialog, InputNumber, InputText, Select, Label } from 'primevue'
 import http from '@/plugins/axios'
 import type { Producto } from '@/models/producto'
@@ -18,11 +18,26 @@ const emit = defineEmits<{
   (e: 'close'): void
 }>()
 
+const dialogVisible = computed({
+  get: () => props.mostrar,
+  set: (value) => {
+    if (!value) emit('close')
+  },
+})
+
 const form = ref<Producto>({} as Producto)
 watch(
   () => props.producto,
   (newVal) => {
-    form.value = newVal ?? ({} as Producto)
+    if (newVal) {
+      form.value = {
+        ...newVal,
+        categoria: { ...newVal.categoria },
+        proveedor: { ...newVal.proveedor },
+      }
+    } else {
+      form.value = {} as Producto
+    }
   },
 )
 
@@ -52,8 +67,13 @@ watch(
     if (nuevoValor) {
       obtenerCategorias()
       obtenerProveedores()
+
       if (props.producto?.id) {
-        form.value = props.producto ?? ({} as Producto)
+        form.value = {
+          ...props.producto,
+          categoria: { ...props.producto.categoria },
+          proveedor: { ...props.producto.proveedor },
+        }
       } else {
         form.value = {
           stock: 0,
@@ -64,19 +84,19 @@ watch(
     }
   },
 )
-
 async function handleSave() {
   try {
     const body = {
       codigo: form.value.codigo ?? '',
       nombre: form.value.nombre ?? '',
-      idCategoria: form.value.categoria.id || null,
-      idProveedor: form.value.proveedor.id || null,
+      idCategoria: form.value.categoria.id ,
+      idProveedor: form.value.proveedor.id ,
       imagen: form.value.imagen ?? '',
       unidadMedida: form.value.unidadMedida,
       stock: Number(form.value.stock) || 0,
       stockMinimo: Number(form.value.stockMinimo) || 0,
       precio: Number(form.value.precio) || 0,
+      precioDescuento: Number(form.value.precioDescuento) || 0,
     }
     if (props.modoEdicion) {
       await http.patch(`${ENDPOINT}/${form.value.id}`, body)
@@ -95,7 +115,7 @@ async function handleSave() {
 </script>
 
 <template>
-  <Dialog :visible="props.mostrar" :header="props.modoEdicion ? 'Editar Producto' : 'Nuevo Producto'"
+  <Dialog v-model:visible="dialogVisible" :header="props.modoEdicion ? 'Editar Producto' : 'Nuevo Producto'"
     :style="{ width: '40rem' }" modal :closable="true" @hide="emit('close')">
 
     <div class="flex flex-column gap-3">
@@ -165,7 +185,7 @@ async function handleSave() {
     </div>
 
     <div class="flex justify-end gap-2 mt-4">
-      <Button type="button" label="Cancelar" icon="pi pi-times" severity="secondary" @click="emit('close')" />
+      <Button type="button" label="Cancelar" icon="pi pi-times" severity="secondary" @click="dialogVisible = false" />
       <Button type="button" label="Guardar" icon="pi pi-save" @click="handleSave" />
     </div>
   </Dialog>

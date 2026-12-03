@@ -20,10 +20,10 @@ async function obtenerLista() {
 const productosFiltrados = computed(() => {
   return productos.value.filter(
     (producto) =>
-      producto.nombre.toLowerCase().includes(busqueda.value.toLowerCase()) ||
-      producto.codigo.toLowerCase().includes(busqueda.value.toLowerCase()) ||
-      producto.categoria.nombre.toLowerCase().includes(busqueda.value.toLowerCase()) ||
-      producto.proveedor.nombres.toLowerCase().includes(busqueda.value.toLowerCase()),
+      producto.nombre?.toLowerCase().includes(busqueda.value.toLowerCase()) ||
+      producto.codigo?.toLowerCase().includes(busqueda.value.toLowerCase()) ||
+      producto.categoria?.nombre?.toLowerCase().includes(busqueda.value.toLowerCase()) ||
+      producto.proveedor?.nombres?.toLowerCase().includes(busqueda.value.toLowerCase()),
   )
 })
 

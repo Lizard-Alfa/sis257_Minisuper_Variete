@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import http from '@/plugins/axios'
 import {
   Button,
@@ -16,6 +16,13 @@ const emit = defineEmits<{
   (e: 'guardar'): void
   (e: 'close'): void
 }>()
+
+const dialogVisible = computed({
+  get: () => props.mostrar,
+  set: (value) => {
+    if (!value) emit('close')
+  },
+})
 
 const nombre = ref<string>('')
 const descuento = ref<number | null>(10)
@@ -72,7 +79,7 @@ async function handleSave() {
 </script>
 
 <template>
-  <Dialog :visible="props.mostrar" header="Nueva Promoción" :style="{ width: '45rem' }" modal :closable="true"
+  <Dialog v-model:visible="dialogVisible" header="Nueva Promoción" :style="{ width: '45rem' }" modal :closable="true"
     @hide="emit('close')">
 
     <div class="flex flex-column gap-3">
@@ -104,7 +111,7 @@ async function handleSave() {
 
     <!-- cambio por errores primve vue uso de div y botones-->
     <template #footer>
-      <Button label="Cancelar" icon="pi pi-times" severity="secondary" @click="emit('close')" />
+      <Button label="Cancelar" icon="pi pi-times" severity="secondary" @click="dialogVisible = false" />
       <Button label="Guardar" icon="pi pi-check" @click="handleSave" />
     </template>
   </Dialog>

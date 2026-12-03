@@ -21,7 +21,7 @@ export class Cliente {
   nombres: string;
 
   @Column('varchar', { length: 50 })
-  apellidos: string;
+  apllidos: string;
 
   @Column('varchar', { length: 15 })
   telefono: string;

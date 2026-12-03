@@ -176,8 +176,13 @@ export class VentasService {
       if (venta.estado === 'anulada') {
         throw new BadRequestException('La venta ya está anulada');
       }
-
+      const horasTranscurridas =
+        (Date.now() - new Date(venta.fechaCreacion).getTime()) / (1000 * 60 * 60);
+      if (horasTranscurridas > 24) {
+        throw new BadRequestException('No se puede anular: pasaron más de 24 horas desde la venta');
+      }
       const detalles = await manager.find(VentaDetalle, { where: { idVenta: id } });
+
       for (const d of detalles) {
         await manager.increment(Producto, { id: d.idProducto }, 'stock', d.cantidad);
       }

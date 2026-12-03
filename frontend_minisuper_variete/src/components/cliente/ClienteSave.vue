@@ -14,6 +14,19 @@ const emit = defineEmits<{
   (e: 'guardar', cliente: Cliente): void
   (e: 'close'): void
 }>()
+const limitarCi = (event: Event) => {
+  const input = event.target as HTMLInputElement
+  if (input.value.length > 10) {
+    input.value = input.value.slice(0, 10)
+  }
+}
+const limitar = (e: Event) => {
+  const input = e.target as HTMLInputElement;
+  if (input.value.length > 15) {
+    input.value = input.value.slice(0, 15);
+    input.dispatchEvent(new Event('input')); // <-- Esto actualiza el v-model solo
+  }
+};
 
 // Inicializamos con los campos exactos de tu entidad (nitCi, nombres, apllidos, telefono)
 const form = ref({
@@ -75,24 +88,24 @@ async function guardar() {
     @hide="emit('close')"
   >
     <div class="flex flex-column gap-3">
-      <div class="flex flex-column gap-2">
-        <label for="ci" class="font-semibold">CI / NIT:</label>
-        <InputText id="ci" v-model="form.nitCi" autocomplete="off" type="number" />
+      <div class="flex flex-column gap-2 flex-1">
+        <label for="ci" class="font-semibold">CI/NIT</label>
+        <InputText id="ci" v-model="form.nitCi" maxlength="15" autocomplete="off" @keypress="!/[0-9]/.test($event.key) && $event.preventDefault()" />
       </div>
 
       <div class="flex flex-column gap-2">
         <label for="nombres" class="font-semibold">Nombres:</label>
-        <InputText id="nombres" v-model="form.nombres" autocomplete="off" />
+        <InputText id="nombres" v-model="form.nombres" autocomplete="off" maxlength="50" />
       </div>
 
       <div class="flex flex-column gap-2">
         <label for="apllidos" class="font-semibold">Apellidos:</label>
-        <InputText id="apllidos" v-model="form.apllidos" autocomplete="off" />
+        <InputText id="apllidos" v-model="form.apllidos" autocomplete="off" maxlength="50" />
       </div>
 
       <div class="flex flex-column gap-2">
         <label for="tel" class="font-semibold">Teléfono (opcional):</label>
-        <InputText id="tel" v-model="form.telefono" autocomplete="off" />
+        <InputText id="tel" v-model="form.telefono" autocomplete="off" maxlength="15" @keypress="!/[0-9]/.test($event.key) && $event.preventDefault()" />
       </div>
     </div>
 

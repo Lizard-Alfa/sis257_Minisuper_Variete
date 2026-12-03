@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import http from '@/plugins/axios'
 import { AutoComplete, Button, InputNumber, InputText, Select } from 'primevue'
 import type { Producto } from '@/models/producto'
@@ -15,6 +15,7 @@ interface ItemCarrito {
 const productos = ref<Producto[]>([])
 const categorias = ref<Categoria[]>([])
 const clientes = ref<Cliente[]>([])
+const promocionesActivas = ref<{ idProducto: number; precioDescuento: number }[]>([])
 
 const busqueda = ref<string>('')
 const categoriaSeleccionada = ref<number | null>(null)
@@ -95,33 +96,43 @@ const metodosPago = [
 ]
 
 async function cargarDatos() {
-  const [prod, cat, cli] = await Promise.all([
+  const [prod, cat, cli, promos] = await Promise.all([
     http.get('productos'),
     http.get('categorias'),
     http.get('clientes'),
+    http.get('promociones'),
   ])
   productos.value = prod.data
   categorias.value = cat.data
   clientes.value = cli.data
+
+  // Filtrar solo promociones activas
+  const hoy = new Date().toLocaleDateString('en-CA')
+  promocionesActivas.value = (promos.data as any[])
+    .filter((p: any) => p.estado === 'activo' && p.fechaInicio <= hoy && hoy <= p.fechaFin)
+    .flatMap((p: any) =>
+      (p.detalles ?? []).map((d: any) => ({
+        idProducto: d.idProducto,
+        precioDescuento: Number(d.precioDescuento),
+        nombrePromocion: p.nombre,
+      })),
+    )
 }
 
 /* ---------- Precios (solo para mostrar; el backend recalcula todo) ---------- */
-
-function descuentoVigente(p: Producto): boolean {
-  const hoy = new Date().toLocaleDateString('en-CA') // AAAA-MM-DD
-  const normal = Number(p.precio)
-  const desc = Number(p.precioDescuento)
-  const inicio = p.descuentoInicio ? String(p.descuentoInicio).slice(0, 10) : null
-  const fin = p.descuentoFin ? String(p.descuentoFin).slice(0, 10) : null
-  return desc > 0 && desc < normal && !!inicio && !!fin && inicio <= hoy && hoy <= fin
+function promoDeProducto(p: Producto) {
+  return promocionesActivas.value.find((d) => d.idProducto === p.id)
 }
-
+function descuentoVigente(p: Producto): boolean {
+  const promo = promoDeProducto(p)
+  return !!promo && promo.precioDescuento < Number(p.precio)
+}
 function precioAplicable(p: Producto): number {
-  return descuentoVigente(p) ? Number(p.precioDescuento) : Number(p.precio)
+  const promo = promoDeProducto(p)
+  return promo ? promo.precioDescuento : Number(p.precio)
 }
 
 /* ---------- Filtro de productos ---------- */
-
 const productosFiltrados = computed(() => {
   const texto = busqueda.value.trim().toLowerCase()
   return productos.value.filter((p) => {
@@ -134,7 +145,6 @@ const productosFiltrados = computed(() => {
 })
 
 /* ---------- Carrito ---------- */
-
 function mostrarAviso(texto: string) {
   aviso.value = texto
   setTimeout(() => (aviso.value = ''), 3000)
@@ -166,18 +176,24 @@ const total = computed(() => carrito.value.reduce((suma, i) => suma + subtotalIt
 
 const ahorro = computed(() =>
   carrito.value.reduce((suma, i) => {
-    if (!descuentoVigente(i.producto)) return suma
-    return suma + (Number(i.producto.precio) - Number(i.producto.precioDescuento)) * i.cantidad
+    const promo = promoDeProducto(i.producto)
+    if (!promo) return suma
+    return suma + (Number(i.producto.precio) - promo.precioDescuento) * i.cantidad
   }, 0),
 )
 
 const cambio = computed(() => (recibido.value ?? 0) - total.value)
 
 /* ---------- Cobrar ---------- */
-
 async function cobrar() {
   if (carrito.value.length === 0) return
+  if (
+    !cliente.value &&
+    !confirm('No se seleccionó cliente. Se registrará como Cliente Ocasional. ¿Continuar?')
+  )
+    return
   guardando.value = true
+
   try {
     const body = {
       idCliente: clienteId.value,
@@ -196,10 +212,16 @@ async function cobrar() {
     metodoPago.value = 'efectivo'
     observaciones.value = ''
     recibido.value = null
-    await cargarDatos() // refresca el stock
-  } catch (error: any) {
-    const mensaje = error?.response?.data?.message
-    alert(Array.isArray(mensaje) ? mensaje.join('\n') : mensaje || 'Error al registrar la venta')
+    await cargarDatos()
+  } catch (error: unknown) {
+    const data = (error as { response?: { data?: { message?: string | string[] } } })?.response
+      ?.data
+    const mensaje = data?.message
+    alert(
+      Array.isArray(mensaje)
+        ? mensaje.join('\n')
+        : (mensaje as string) || 'Error al registrar la venta',
+    )
     await cargarDatos() // por si el stock cambió
   } finally {
     guardando.value = false
@@ -207,6 +229,17 @@ async function cobrar() {
 }
 
 onMounted(cargarDatos)
+// Guarda carrito
+const carritoGuardado = sessionStorage.getItem('carrito_venta')
+if (carritoGuardado) carrito.value = JSON.parse(carritoGuardado)
+
+watch(
+  carrito,
+  (nuevoCarrito) => {
+    sessionStorage.setItem('carrito_venta', JSON.stringify(nuevoCarrito))
+  },
+  { deep: true },
+)
 </script>
 
 <template>
@@ -271,7 +304,16 @@ onMounted(cargarDatos)
         <p v-if="carrito.length === 0" class="vacio">Toca un producto para agregarlo</p>
         <div v-for="item in carrito" :key="item.producto.id" class="carrito-item">
           <div class="flex justify-content-between align-items-center">
-            <span class="item-nombre">{{ item.producto.nombre }}</span>
+            <!-- Agregado el Stock en el carrito-->
+            <span class="item-nombre"
+              >{{ item.producto.nombre }}
+              <small class="text-muted">(Stock: {{ item.producto.stock }})</small>
+              <br v-if="promoDeProducto(item.producto)" />
+              <small v-if="promoDeProducto(item.producto)" class="text-success">
+                {{ promoDeProducto(item.producto)?.nombrePromocion }} - Bs
+                {{ promoDeProducto(item.producto)?.precioDescuento.toFixed(2)  }}
+              </small>
+            </span>
             <Button
               icon="pi pi-times"
               text
@@ -307,33 +349,36 @@ onMounted(cargarDatos)
           <span>Bs {{ total.toFixed(2) }}</span>
         </div>
       </div>
-<!-- 320 se hizo la correccion del select -->
+      <!-- se hizo la correccion del cliente -->
       <div class="flex flex-column gap-2 mt-3">
-        <div class="flex gap-2">
-          <AutoComplete
-            v-model="cliente"
-            :suggestions="sugerencias"
-            optionLabel="nombres"
-            placeholder="buscar por CI o nombre"
-            class="flex-auto"
-            :minLength="1"
-            appendTo="self"
-            @complete="buscarCliente"
-          >
-            <template #option="{ option }">
-              <div>
-                <strong>{{ option.nitCi }}</strong> · {{ option.nombres }} {{ option.apllidos }}
-              </div>
-            </template>
-            <template #empty>No se encontró. Usa «Nuevo» para registrarlo.</template>
-          </AutoComplete>
+        <AutoComplete
+          v-model="cliente"
+          :suggestions="sugerencias"
+          optionLabel="nombres"
+          placeholder="buscar por CI o nombre"
+          class="w-full"
+          :minLength="1"
+          appendTo="self"
+          @complete="buscarCliente"
+        >
+          <template #option="{ option }">
+            <div>
+              <strong>{{ option.nitCi }}</strong> · {{ option.nombres }} {{ option.apellidos }}
+            </div>
+          </template>
+          <template #empty>No se encontró. Puede registrarlo en "Nuevo".</template>
+        </AutoComplete>
+        <div class="flex justify-content-between align-items-center">
+          <small v-if="!cliente" class="text-muted">Cliente Ocasional</small>
           <Button
             icon="pi pi-user-plus"
             label="Nuevo"
             severity="secondary"
+            size="small"
             @click="abrirNuevoCliente"
           />
         </div>
+
         <Select
           v-model="metodoPago"
           :options="metodosPago"
@@ -384,11 +429,13 @@ onMounted(cargarDatos)
   gap: 1rem;
   align-items: start;
 }
+
 .grilla {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
   gap: 0.75rem;
 }
+
 .tarjeta {
   border: 1px solid #ddd;
   border-radius: 0.5rem;
@@ -397,13 +444,16 @@ onMounted(cargarDatos)
   text-align: center;
   background: #fff;
 }
+
 .tarjeta:hover {
   border-color: var(--p-primary-color);
 }
+
 .tarjeta.agotado {
   opacity: 0.45;
   cursor: not-allowed;
 }
+
 .tarjeta-img {
   position: relative;
   height: 6rem;
@@ -411,15 +461,18 @@ onMounted(cargarDatos)
   align-items: center;
   justify-content: center;
 }
+
 .tarjeta-img img {
   max-width: 100%;
   max-height: 100%;
   object-fit: contain;
 }
+
 .tarjeta-img i {
   font-size: 2rem;
   color: #aaa;
 }
+
 .etiqueta-agotado {
   position: absolute;
   background: #c0392b;
@@ -428,17 +481,20 @@ onMounted(cargarDatos)
   border-radius: 0.25rem;
   font-size: 0.75rem;
 }
+
 .tarjeta-nombre {
   font-size: 0.85rem;
   margin: 0.4rem 0 0.2rem;
   min-height: 2.2rem;
 }
+
 .precio-tachado {
   text-decoration: line-through;
   color: #888;
   font-size: 0.75rem;
   margin-right: 0.3rem;
 }
+
 .venta-carrito {
   border: 1px solid #ddd;
   border-radius: 0.5rem;
@@ -447,49 +503,60 @@ onMounted(cargarDatos)
   position: sticky;
   top: 1rem;
 }
+
 .carrito-lista {
   max-height: 18rem;
   overflow-y: auto;
 }
+
 .carrito-item {
   border-bottom: 1px solid #eee;
   padding: 0.4rem 0;
 }
+
 .item-nombre {
   font-size: 0.9rem;
 }
+
 .vacio {
   color: #888;
   text-align: center;
 }
+
 .totales {
   border-top: 2px solid #ddd;
   margin-top: 0.5rem;
   padding-top: 0.5rem;
 }
+
 .total {
   font-size: 1.6rem;
   font-weight: bold;
 }
+
 .cambio {
   font-size: 1.1rem;
   font-weight: bold;
   color: #2e7d32;
 }
+
 .cambio.falta {
   color: #c0392b;
 }
+
 .aviso {
   background: #fff3cd;
   padding: 0.4rem 0.6rem;
   border-radius: 0.25rem;
   font-size: 0.85rem;
 }
+
 @media (max-width: 900px) {
   .venta-layout {
     grid-template-columns: 1fr;
   }
 }
+
 .tarjeta-stock {
   display: inline-flex;
   align-items: center;

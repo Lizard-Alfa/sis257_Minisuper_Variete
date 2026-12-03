@@ -16,9 +16,24 @@
 
 /*--------------------------------------------------------------------- skeleton ---------------------------------------------------------------------*/
 
-* {
+/* /test/ */
+*::after,
+*::before {
   box-sizing: border-box !important;
-  transition: ease all 0.5s;
+}
+/* Aplica transición SOLO a los elementos que quieras animar */
+a,
+.btn,
+button,
+.nav-link,
+.about_bt a,
+.callnow_bt a,
+.read_bt a,
+.read_btn a,
+.readmore_btn a,
+.send_bt a,
+.subscribe_bt a {
+  transition: all 0.3s ease-in-out;
 }
 
 html {

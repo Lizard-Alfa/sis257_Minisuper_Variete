@@ -1,20 +1,22 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { VentasController } from './ventas.controller';
 import { VentasService } from './ventas.service';
+import { createServiceMock } from '../common/testing/mocks';
 
 describe('VentasController', () => {
   let controller: VentasController;
+  const serviceMock = createServiceMock();
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
       controllers: [VentasController],
-      providers: [VentasService],
+      providers: [{ provide: VentasService, useValue: serviceMock }],
     }).compile();
 
     controller = module.get<VentasController>(VentasController);
   });
 
-  it('should be defined', () => {
+  it('debe estar definido', () => {
     expect(controller).toBeDefined();
   });
 });
